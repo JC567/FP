@@ -33,6 +33,8 @@ first-project/
 ├── dividend_rank.py             # 1号任务：分红率排名主脚本（第一步）
 ├── apply_exclusion.py           # 1号任务：合并排除 J~M 列并筛选（第二步）
 ├── div_hist.py                  # 历史股息率/分红率序列（共享模块，含缓存）
+├── industry_map.py              # 行业分类兜底来源（东财行业板块，缓存于 vr_stocks）
+├── industry_excel.py            # 行业清单 astock_industry.xlsx（代码→行业，列表展示的权威来源）
 ├── highlight.py                 # 结果高亮标记（PE百分位<30、满足提醒）
 ├── stock_db.py                  # 本地 SQLite 读写（D:\stockdata\hist.db）
 ├── check_pe.py / merge_keep.py / validate.py / div_hist.py  # 校验/合并/验证辅助

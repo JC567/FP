@@ -60,12 +60,29 @@ STEPS = [
 
 # 手动配置树：可编辑的列（字段名）
 CFG_EDITABLE = {'是否保留': '是否保留', '买入提醒pe': '买入提醒pe',
-                '买入提醒价格': '买入提醒价格', '买入pb': '买入pb', '行业': '行业'}
+                '买入提醒价格': '买入提醒价格', '买入pb': '买入pb'}
+# 真正参与计算/排除的配置字段（行业只做展示，不参与配置判定，避免"仅行业有值"被当成已配置）
+CFG_DATA_FIELDS = ('是否保留', '买入提醒pe', '买入提醒价格', '买入pb')
 CONFIG_COLS = ['代码', '名称', '行业', '是否保留', '买入提醒pe', '买入提醒价格', '买入pb']
 
 
 def norm_code(x):
-    return str(x).replace(r'\D', '').zfill(6) if x is not None else ''
+    if x is None:
+        return ''
+    text = str(x).strip()
+    if text.endswith('.0'):
+        text = text[:-2]
+    digits = re.sub(r'\D', '', text)
+    return digits.zfill(6) if digits else ''
+
+
+def excel_industry_map():
+    """astock_industry.xlsx 的 {代码: 行业} 映射（列表展示"行业"的权威来源）；失败返回 {}。"""
+    try:
+        import industry_excel
+        return industry_excel.load_map()
+    except Exception:
+        return {}
 
 
 class TaskApp:
@@ -364,14 +381,24 @@ class TaskApp:
     @staticmethod
     def _prepare_data_view(df, ttm_map):
         """数据查看页字段处理：
-        - 行业：优先用 CSV 自带列；缺失时从 industry_cache 模块获取（本地缓存->远程API->关键词推断）
+        - 行业：以 astock_industry.xlsx 为准（按代码取行业）；未收录的代码再从 industry_cache 补
         - 最新分红率_raw = 近12月(TTM)现金股息总和 ÷ 当前股价 × 100（正常化TTM股息率）
         - 去掉 EPS分红率、昨日分红率
         - 最新分红率 → 最新价格去年分红率
         - 最新分红率_raw 紧随 最新价格去年分红率 之后
         """
         df = df.copy()
-        # 0) 行业列：缺失则从 industry_cache 获取，并置于 名称 之后
+        # 0a) 行业列：astock_industry.xlsx 为权威来源（代码→行业），覆盖 CSV 里的旧值
+        xl_map = excel_industry_map()
+        if xl_map and '代码' in df.columns:
+            xl_ind = df['代码'].map(lambda c: xl_map.get(norm_code(c), ''))
+            if '行业' not in df.columns:
+                df['行业'] = xl_ind
+            else:
+                hit = xl_ind.astype(str).str.strip() != ''
+                if hit.any():
+                    df.loc[hit, '行业'] = xl_ind[hit]
+        # 0b) 行业列仍缺失：从 industry_cache 获取（本地缓存->远程API->关键词推断），并置于 名称 之后
         if '行业' not in df.columns and '代码' in df.columns:
             try:
                 from valresearch.data.industry_cache import batch_get_industries
@@ -1131,7 +1158,8 @@ class TaskApp:
         ttk.Button(bar, text='💾 保存配置', style='Accent.TButton',
                    command=self._save_config).pack(side='right')
 
-        tip = tk.Label(tab, text='双击单元格可编辑：行业、是否保留(是/否)、买入提醒pe、买入提醒价格、买入pb。'
+        tip = tk.Label(tab, text='「行业」列按 astock_industry.xlsx（股票代码→行业）自动显示，无需编辑。'
+                                '双击可编辑：是否保留(是/否)、买入提醒pe、买入提醒价格、买入pb；'
                                 '保存后写入 data/排除/手动配置.csv，下次运行自动按新值计算、判断与展示。',
                        bg=CARD, fg=MUTED, font=('Microsoft YaHei', 9), anchor='w', justify='left')
         tip.grid(row=1, column=0, sticky='ew', pady=(0, 6))
@@ -1173,7 +1201,7 @@ class TaskApp:
                 rows.append({
                     '代码': r['代码'],
                     '名称': '',
-                    '行业': _s(r.get('行业')),
+                    '行业': '',
                     '是否保留': _s(r.get('是否保留')),
                     '买入提醒pe': _s(r.get('买入提醒pe')),
                     '买入提醒价格': _s(r.get('买入提醒价格')),
@@ -1198,7 +1226,7 @@ class TaskApp:
             s = saved.get(r['代码'], {})
             rows.append({
                 '代码': r['代码'], '名称': str(r.get('名称', '')),
-                '行业': s.get('行业', ''),
+                '行业': '',            # 行业统一由 astock_industry.xlsx 按代码取，不使用旧值
                 '是否保留': s.get('是否保留', ''),
                 '买入提醒pe': s.get('买入提醒pe', ''),
                 '买入提醒价格': s.get('买入提醒价格', ''),
@@ -1221,19 +1249,29 @@ class TaskApp:
                 r['名称'] = names.get(r['代码'], '')
 
     def _fill_industries(self, rows):
-        """从本地缓存或远程API补全行业（批量获取，减少网络请求）。"""
+        """补全缺失行业：优先 astock_industry.xlsx（按代码取），其次本地缓存/远程API。
+
+        仅填充空值，不覆盖用户已保存/手工编辑的行业。
+        """
         try:
-            from valresearch.data.industry_cache import batch_get_industries
-            
+            xl_map = excel_industry_map()
+            for r in rows:
+                if not r.get('行业'):
+                    industry = xl_map.get(norm_code(r.get('代码')))
+                    if industry:
+                        r['行业'] = industry
+
             missing = [r for r in rows if not r.get('行业')]
             if not missing:
                 return
-            
-            codes_names = [(r['代码'], r.get('名称', '')) for r in missing]
+
+            from valresearch.data.industry_cache import batch_get_industries
+
+            codes_names = [(norm_code(r['代码']), r.get('名称', '')) for r in missing]
             ind_map = batch_get_industries(codes_names)
-            
+
             for r in missing:
-                industry = ind_map.get(r['代码'], '')
+                industry = ind_map.get(norm_code(r['代码']), '')
                 if industry:
                     r['行业'] = industry
         except Exception:
@@ -1260,7 +1298,7 @@ class TaskApp:
         only = self.cfg_only.get()
         self.cfg_tv.delete(*self.cfg_tv.get_children())
         for i, r in enumerate(self.cfg_rows):
-            if only and not any(r[c] for c in CFG_EDITABLE):
+            if only and not any(r[c] for c in CFG_DATA_FIELDS):
                 continue
             if kw and kw not in r['代码']:
                 continue
@@ -1288,10 +1326,11 @@ class TaskApp:
             os.makedirs(EXCL_DIR, exist_ok=True)
         out = []
         for r in self.cfg_rows:
-            if not any(r[c] for c in CFG_EDITABLE):
-                continue   # 未配置的行不写入
+            if not any(r[c] for c in CFG_DATA_FIELDS):
+                continue   # 未配置的行不写入（行业仅做展示，不算配置）
             row = {'代码': r['代码']}
             row.update({c: r[c] for c in CFG_EDITABLE})
+            row['行业'] = r.get('行业', '')
             out.append(row)
         if not out:
             messagebox.showinfo('提示', '没有已配置的行需要保存。')
@@ -1637,8 +1676,9 @@ LOGIC_TEXT = """1号任务 · A股分红率排名 —— 计算逻辑
 七、应用内操作
   ·「数据查看」页签：直接查看 csv 数据（可切换 全量/筛选后），带黄/绿高亮，
     实际文件仍生成于 data/ 目录。
-  ·「手动配置」页签：双击编辑 L~O 列（行业/是否保留/买入提醒pe/买入提醒价格/买入pb），
+  ·「手动配置」页签：双击编辑（是否保留/买入提醒pe/买入提醒价格/买入pb），
     保存到 data/排除/手动配置.csv，下次运行按新值计算、判断与展示。
+    「行业」列不做手工编辑，统一按 astock_industry.xlsx（股票代码→行业）显示。
 """
 
 

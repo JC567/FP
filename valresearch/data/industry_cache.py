@@ -7,10 +7,11 @@
 3. 获取后缓存到本地数据库，供后续使用
 
 数据源优先级：
-1. 本地vr_stocks缓存
-2. Sina行业分类API
-3. 东方财富API
-4. 关键词推断（兜底）
+1. astock_industry.xlsx（列表展示的权威来源，代码→行业）
+2. 本地vr_stocks缓存
+3. Sina行业分类API
+4. 东方财富API
+5. 关键词推断（兜底）
 """
 import time
 import re
@@ -23,7 +24,7 @@ _cache_loaded = False
 
 
 def _load_cache():
-    """从本地数据库加载行业缓存。"""
+    """从本地数据库加载行业缓存，并用 astock_industry.xlsx（代码→行业）覆盖。"""
     global _industry_cache, _cache_loaded
     if _cache_loaded:
         return
@@ -34,6 +35,14 @@ def _load_cache():
         conn.close()
         if ind_map:
             _industry_cache.update(ind_map)
+    except Exception:
+        pass
+    # 列表展示以 astock_industry.xlsx 为准：覆盖本地缓存里的旧行业名称
+    try:
+        import industry_excel
+        xl_map = industry_excel.load_map()
+        if xl_map:
+            _industry_cache.update(xl_map)
     except Exception:
         pass
     _cache_loaded = True

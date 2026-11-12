@@ -30,6 +30,7 @@ import akshare as ak
 import pandas as pd
 import stock_db as db
 import industry_map as indmap
+import industry_excel
 import div_hist
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
@@ -426,13 +427,21 @@ def main():
     res = res.sort_values('最新分红率', ascending=False).reset_index(drop=True)
     res.insert(0, '排名', res.index + 1)
 
-    # 行业分类（东方财富行业板块，缓存于 vr_stocks；网络失败则留空，不影响排名主流程）
+    # 行业分类：以 astock_industry.xlsx 为准（按代码取行业）；
+    # 清单未收录/文件缺失时回退东方财富行业板块缓存（vr_stocks），均失败则留空，不影响排名主流程
+    ind_series = None
     try:
-        ind_map = indmap.ensure_industry_map()
-        res.insert(res.columns.get_loc('名称') + 1, '行业',
-                   res['代码'].astype(str).str.zfill(6).map(lambda c: ind_map.get(c, '')))
+        ind_series = industry_excel.fill(res)
     except Exception:
-        pass
+        ind_series = None
+    if ind_series is None or not (ind_series.astype(str).str.strip() != '').any():
+        try:
+            ind_map = indmap.ensure_industry_map()
+            ind_series = res['代码'].astype(str).str.zfill(6).map(lambda c: ind_map.get(c, ''))
+        except Exception:
+            ind_series = None
+    if ind_series is not None:
+        res.insert(res.columns.get_loc('名称') + 1, '行业', ind_series)
 
     print('正在计算近10年PE百分位（首次较慢，之后走缓存）...')
     pct, cur_pe, cur_pb = add_pe_percentile(res['代码'].tolist())

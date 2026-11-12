@@ -4,3 +4,4 @@ numpy>=1.20.0
 PyYAML>=5.0
 akshare>=1.10.0
 matplotlib>=3.3.0
+openpyxl>=3.0.0
