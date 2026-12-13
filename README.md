@@ -100,13 +100,17 @@ first-project/
 
 ### 环境要求
 - Python 3.8+，Windows（路径含中文，所有脚本已设置 UTF-8 输出）
-- 依赖：`akshare pandas numpy matplotlib pyyaml`（见各文件 import）
-- 本地数据库 `D:\stockdata\hist.db`（sqlite，历史行情缓存，优先本地读取）
+- 依赖安装：`pip install -r requirements.txt`
+  （akshare / pandas / numpy / matplotlib / PyYAML / openpyxl / requests / pdfplumber；tkinter 随 Python 自带）
+- 本地数据库：默认 `D:\stockdata\hist.db`（存在 D 盘时沿用）；
+  没有 D 盘时自动改用项目内 `data/hist.db`，也可用环境变量 `STOCK_DB` 指定任意路径。
+  数据库首次运行自动建表，无需手工准备。
 
 ### 启动桌面程序
 ```bash
 python run_task.py
 ```
+Windows 下也可双击 `启动1号任务.bat`。
 页签：`运行` / `数据查看` / `手动配置` / `红利价值分位研究`。
 
 ### 单股深度分析（CLI）

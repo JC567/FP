@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
-"""本地历史数据存储（SQLite，位于 D:\\stockdata\\hist.db）。
+"""本地历史数据存储（SQLite）。
+
+默认路径：D:\\stockdata\\hist.db（D 盘存在时，沿用旧位置）；
+否则自动落到项目内 data/hist.db（便携/换机/无 D 盘时无需改代码）。
+环境变量 STOCK_DB 优先于以上两者。
 
 表结构：
 - dividend(report_date, code, name, cash_ratio, reg_date, progress)  分红数据，按报告期缓存（历史稳定，永久缓存）
 - spot(code, name, price, pre_close, fetch_date)                     最新行情快照（按日期新鲜度复用）
 - pe_hist(code, trade_date, pe_ttm)                                  近10年 PE-TTM 序列（历史稳定，永久缓存）
 - meta(key, value)                                                   元信息（如行情抓取日期）
-
-若环境变量 STOCK_DB 指定了路径则优先使用，否则用默认 D 盘路径。
 """
 import os
 import sqlite3
@@ -15,7 +17,19 @@ import datetime
 
 import pandas as pd
 
-DB_PATH = os.environ.get('STOCK_DB', r'D:\stockdata\hist.db')
+
+def _default_db_path():
+    """STOCK_DB > D:\\stockdata\\hist.db（D 盘可用时）> 项目内 data/hist.db。"""
+    env = os.environ.get('STOCK_DB')
+    if env:
+        return env
+    d_drive = r'D:\stockdata\hist.db'
+    if os.path.exists(os.path.splitdrive(d_drive)[0] + os.sep):
+        return d_drive
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'hist.db')
+
+
+DB_PATH = _default_db_path()
 
 
 def connect():

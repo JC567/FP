@@ -1669,7 +1669,7 @@ LOGIC_TEXT = """1号任务 · A股分红率排名 —— 计算逻辑
      · 当前PB ≤ 买入pb (N)
   绿色优先于黄色。应用内「数据查看」页签与导出的 Excel(.xlsx) 均带此高亮。
 
-六、本地历史数据（D:\\stockdata\\hist.db）
+六、本地历史数据（默认 D:\\stockdata\\hist.db；无 D 盘或用 STOCK_DB 指定时自动切换）
   dividend 分红 / spot 行情 / pe_hist 逐日PE / pb_hist 逐日PB /
   valuation_current 当前PE·PB，本地有则读本地，缺失才远程抓取并缓存。
 
