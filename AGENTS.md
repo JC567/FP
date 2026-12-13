@@ -39,9 +39,13 @@ After every code modification session, the agent MUST:
 
 1. Run `git add -A` to stage all changes
 2. Run `git commit` with a concise commit message describing the changes
-3. Run `git push` to push to the remote repository (`origin master`)
+3. Run `git push origin master main` to push to the remote repository
 
 This applies to ALL code changes — bug fixes, feature additions, refactoring, test updates, etc. Never skip the push step.
+
+> **必须同时推送 `master` 和 `main`**：GitHub 仓库的默认分支是 `main`（clone 默认拉取它），
+> 而本地开发分支是 `master`。只推 `master` 会导致别人 clone 到的是空仓库/旧内容。
+> 两条分支内容始终保持一致。
 
 Remote: `git@github.com:JC567/FP.git`
 
