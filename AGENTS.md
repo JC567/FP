@@ -39,7 +39,7 @@ After every code modification session, the agent MUST:
 
 1. Run `git add -A` to stage all changes
 2. Run `git commit` with a concise commit message describing the changes
-3. Run `git push origin master main` to push to the remote repository
+3. Run `git push origin master master:main` to push to the remote repository
 
 This applies to ALL code changes — bug fixes, feature additions, refactoring, test updates, etc. Never skip the push step.
 
